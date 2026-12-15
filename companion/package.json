@@ -1,0 +1,26 @@
+{
+  "name": "shared-blacklist-companion",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Application compagnon de l'add-on Shared Blacklist (WoW Forever) : partage la liste noire avec tes amis.",
+  "type": "module",
+  "bin": {
+    "sbl": "dist/sbl.cjs"
+  },
+  "scripts": {
+    "start": "tsx src/cli.ts",
+    "build": "esbuild src/cli.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/sbl.cjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
