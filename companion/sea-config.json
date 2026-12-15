@@ -1,0 +1,7 @@
+{
+  "main": "dist/sbl.cjs",
+  "output": "dist/SharedBlacklist.exe",
+  "disableExperimentalSEAWarning": true,
+  "useCodeCache": false,
+  "useSnapshot": false
+}

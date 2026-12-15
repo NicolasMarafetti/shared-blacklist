@@ -1,0 +1,68 @@
+# Shared Blacklist — serveur et application compagnon
+
+Partage la liste noire de l'add-on **Shared Blacklist** (WoW Forever) entre amis.
+
+- `server/` : serveur Next.js + Postgres (Neon), hébergé sur Vercel : `https://shared-blacklist.vercel.app`
+- `companion/` : application Windows qui fait le lien entre le jeu et le serveur
+- L'add-on est dans un autre dépôt : `NicolasMarafetti/SharedBlacklist` (conception détaillée : `DESIGN.md` de ce dépôt-là)
+
+## Guide pour les amis
+
+1. **Installer l'add-on** Shared Blacklist dans `World of Warcraft\_forever_\Interface\AddOns\` (dossier `SharedBlacklist`).
+2. **Lancer `SharedBlacklist.exe`** (double-clic). Windows peut afficher « Windows a protégé votre ordinateur » parce que le fichier n'est pas signé : *Informations complémentaires* → *Exécuter quand même*.
+3. La première fois, l'application trouve le dossier du jeu, puis demande :
+   - **1. Rejoindre le cercle d'un ami** : tape le code d'invitation reçu (ex. `K7QF-3MZP-WX2D`) et ton nom ;
+   - **2. Créer un nouveau cercle** : elle te donne un code à envoyer à tes amis.
+4. **Laisse la fenêtre ouverte quand tu joues** (tu peux la réduire). En jeu, la liste se met à jour à la connexion ou avec `/reload`.
+
+Au premier lancement, l'application crée l'add-on `SharedBlacklist_Data` : vérifie dans la liste des add-ons du jeu qu'il est bien coché.
+
+Ce que fait l'application, et rien d'autre :
+
+- elle **lit** les données de l'add-on Shared Blacklist (`WTF\Account\*\SavedVariables\SharedBlacklist.lua`), sans exécuter leur contenu ;
+- elle **écrit** uniquement dans `Interface\AddOns\SharedBlacklist_Data\` ;
+- elle envoie les captures d'écran que tu as jointes à un signalement (dossier `Screenshots`) ;
+- elle ne demande ni ne lit jamais tes identifiants Battle.net.
+
+Ton jeton personnel est dans `%APPDATA%\SharedBlacklist\config.json` : ne le partage pas. En cas de doute, `SharedBlacklist.exe nouveau-jeton` le remplace.
+
+### Commandes (dans une invite de commandes, à côté de l'exécutable)
+
+| Commande | |
+|---|---|
+| `SharedBlacklist.exe` | première fois : créer ou rejoindre un cercle ; ensuite : surveiller le jeu |
+| `SharedBlacklist.exe inviter` | nouveau code d'invitation (7 jours, 10 personnes) |
+| `SharedBlacklist.exe membres` | membres du cercle |
+| `SharedBlacklist.exe voir "Harald Köttgrotta" --captures` | signalements, jets et captures d'un joueur |
+| `SharedBlacklist.exe retirer "Nom"` | retirer un membre (propriétaire du cercle) |
+| `SharedBlacklist.exe quitter-cercle` | quitter le cercle |
+| `SharedBlacklist.exe statut` | réglages et connexion |
+| `SharedBlacklist.exe dossier-wow "D:\Jeux\World of Warcraft\_forever_"` | si le jeu n'est pas trouvé |
+
+## Développement
+
+### Serveur
+
+```
+cd server
+npm install
+npm test            # API complète sur Postgres en mémoire (PGlite)
+npm run dev         # avec DATABASE_URL dans .env.local
+```
+
+- Tables : `src/lib/db/schema.ts` ; après un changement : `npm run db:generate` (nouvelle migration dans `drizzle/`).
+- Les migrations s'appliquent à chaque déploiement (`npm run build`), par la connexion directe de Neon (`DATABASE_URL_UNPOOLED`).
+- Vercel : projet `shared-blacklist`, dossier racine `server`, base Neon reliée par l'intégration (variables `DATABASE_URL…` fournies). Chaque push sur `main` déploie.
+- Les commits doivent utiliser une adresse liée au compte GitHub, sinon Vercel bloque le déploiement (ce dépôt utilise l'adresse `…@users.noreply.github.com`).
+
+### Application compagnon
+
+```
+cd companion
+npm install
+npm test
+npm start -- statut         # lancer depuis les sources
+npm run exe                 # fabrique dist/SharedBlacklist.exe (Node 25+)
+```
+
+Le workflow `Companion` fabrique l'exécutable sur GitHub à chaque tag `app-v*` (`git tag app-v0.2.0 && git push --tags`) et le joint à une release.

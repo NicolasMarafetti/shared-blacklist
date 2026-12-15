@@ -32,6 +32,22 @@ const RULE: Record<string, string> = {
   LEATHER_NOT_CLASS: "Besoin sur du cuir par un guerrier ou un paladin",
   NEED_TRADE_GOODS: "Besoin sur un composant d'artisanat",
 };
+const CLASS: Record<string, string> = {
+  WARRIOR: "Guerrier",
+  PALADIN: "Paladin",
+  HUNTER: "Chasseur",
+  ROGUE: "Voleur",
+  PRIEST: "Prêtre",
+  SHAMAN: "Chaman",
+  MAGE: "Mage",
+  WARLOCK: "Démoniste",
+  DRUID: "Druide",
+  DEATHKNIGHT: "Chevalier de la mort",
+  MONK: "Moine",
+  DEMONHUNTER: "Chasseur de démons",
+  EVOKER: "Évocateur",
+};
+const className = (c: unknown) => (typeof c === "string" ? (CLASS[c] ?? c) : "?");
 const CHOICE: Record<string, string> = {
   NEED: "Besoin",
   GREED: "Cupidité",
@@ -211,7 +227,7 @@ function printReport(r: ReportDetails) {
     p.faction,
     RULESET[p.ruleset] ?? p.ruleset,
     p.level ? `niveau ${p.level}` : null,
-    p.class,
+    p.class ? className(p.class) : null,
     p.guild ? `<${p.guild}>` : null,
   ].filter(Boolean);
   say();
@@ -231,7 +247,7 @@ function printReport(r: ReportDetails) {
       const rolls = (d.rolls as Record<string, unknown>[]) ?? [];
       for (const roll of rolls) {
         say(
-          `      ${playerName(roll as { name: string; surname: string | null })} (${roll.class ?? "?"}) : ${CHOICE[roll.choice as string] ?? roll.choice}${
+          `      ${playerName(roll as { name: string; surname: string | null })} (${className(roll.class)}) : ${CHOICE[roll.choice as string] ?? roll.choice}${
             roll.roll != null ? ` ${roll.roll}` : ""
           }${roll.winner ? " — gagné" : ""}`,
         );

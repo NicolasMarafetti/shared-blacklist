@@ -11,7 +11,8 @@
     "start": "tsx src/cli.ts",
     "build": "esbuild src/cli.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/sbl.cjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "exe": "npm run build && node --build-sea sea-config.json"
   },
   "engines": {
     "node": ">=20"
