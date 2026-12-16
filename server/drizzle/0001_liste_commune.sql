@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "groups_one_public" ON "groups" USING btree ("kind") WHERE "groups"."kind" = 'public';

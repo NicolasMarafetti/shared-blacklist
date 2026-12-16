@@ -8,9 +8,6 @@ export const DEFAULT_SERVER = "https://shared-blacklist.vercel.app";
 export interface Config {
   server: string;
   token?: string;
-  memberName?: string;
-  groupId?: string;
-  groupName?: string;
   wow?: string;
 }
 

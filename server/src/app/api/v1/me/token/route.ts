@@ -1,6 +1,6 @@
 /** POST /api/v1/me/token — remplace le jeton (l'ancien ne marche plus). */
 import { requireMember } from "@/lib/auth";
-import { rotateToken } from "@/lib/groups";
+import { rotateToken } from "@/lib/community";
 import { handler, json } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 

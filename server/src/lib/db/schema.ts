@@ -46,13 +46,18 @@ export const members = pgTable("members", {
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
 });
 
-export const groups = pgTable("groups", {
+export const groups = pgTable(
+  "groups",
+  {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   kind: groupKind("kind").notNull().default("private"),
   createdBy: uuid("created_by").references(() => members.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  },
+  // Une seule liste commune.
+  (t) => [uniqueIndex("groups_one_public").on(t.kind).where(sql`${t.kind} = 'public'`)],
+);
 
 export const memberships = pgTable(
   "memberships",

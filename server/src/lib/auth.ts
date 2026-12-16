@@ -19,25 +19,8 @@ export function newToken(): string {
 }
 
 // Sans 0/O, 1/I/L, U : facile à dicter et à recopier.
-const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 /** Code d'invitation lisible : XXXX-XXXX-XXXX (environ 59 bits). */
-export function newInviteCode(): string {
-  const bytes = randomBytes(12);
-  let code = "";
-  for (let i = 0; i < 12; i++) {
-    if (i > 0 && i % 4 === 0) code += "-";
-    code += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
-  }
-  return code;
-}
-
-/** Forme canonique d'un code tapé (minuscules, espaces, sans tirets…). */
-export function normalizeInviteCode(code: string): string {
-  const clean = code.toUpperCase().replace(/[^0-9A-Z]/g, "");
-  return clean.match(/.{1,4}/g)?.join("-") ?? "";
-}
-
 export type Member = typeof members.$inferSelect;
 
 /** Membre authentifié par « Authorization: Bearer sbl_… », ou erreur 401. */

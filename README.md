@@ -1,19 +1,19 @@
 # Shared Blacklist — serveur et application compagnon
 
-Partage la liste noire de l'add-on **Shared Blacklist** (WoW Forever) entre amis.
+Partage la liste noire de l'add-on **Shared Blacklist** (WoW Forever) entre tous les joueurs qui ont l'application : une seule liste commune.
 
 - `server/` : site et serveur Next.js + Postgres (Neon), hébergés sur Vercel : https://shared-blacklist.vercel.app (page de téléchargement + API)
 - `companion/` : application Windows qui fait le lien entre le jeu et le serveur
 - L'add-on est dans un autre dépôt : `NicolasMarafetti/SharedBlacklist` (conception détaillée : `DESIGN.md` de ce dépôt-là)
 
-## Guide pour les amis
+## Guide pour les joueurs
 
 1. **Installer l'add-on** : télécharger le .zip sur https://shared-blacklist.vercel.app et le décompresser dans `World of Warcraft\_forever_\Interface\AddOns\` (on obtient le dossier `SharedBlacklist`).
 2. **Télécharger l'application** sur https://shared-blacklist.vercel.app et lancer `SharedBlacklist.exe` (double-clic). Windows peut afficher « Windows a protégé votre ordinateur » parce que le fichier n'est pas signé : *Informations complémentaires* → *Exécuter quand même*.
-3. La première fois, l'application trouve le dossier du jeu, puis demande :
-   - **1. Rejoindre le cercle d'un ami** : tape le code d'invitation reçu (ex. `K7QF-3MZP-WX2D`) et ton nom ;
-   - **2. Créer un nouveau cercle** : elle te donne un code à envoyer à tes amis.
+3. La première fois, l'application trouve le dossier du jeu et s'inscrit toute seule : pas de compte, pas de code, aucune question.
 4. **Laisse la fenêtre ouverte quand tu joues** (tu peux la réduire). En jeu, la liste se met à jour à la connexion ou avec `/reload`.
+
+Un joueur n'apparaît chez les autres que s'il a été signalé par **deux joueurs différents**, ou si l'add-on a repéré un jet anormal (jets de l'objet en preuve). Ses propres signalements, on les voit toujours. Chaque joueur peut faire 30 nouveaux signalements par jour ; au-delà, ils attendent le lendemain.
 
 Au premier lancement, l'application crée l'add-on `SharedBlacklist_Data` : vérifie dans la liste des add-ons du jeu qu'il est bien coché.
 
@@ -30,12 +30,8 @@ Ton jeton personnel est dans `%APPDATA%\SharedBlacklist\config.json` : ne le par
 
 | Commande | |
 |---|---|
-| `SharedBlacklist.exe` | première fois : créer ou rejoindre un cercle ; ensuite : surveiller le jeu |
-| `SharedBlacklist.exe inviter` | nouveau code d'invitation (7 jours, 10 personnes) |
-| `SharedBlacklist.exe membres` | membres du cercle |
+| `SharedBlacklist.exe` | s'inscrit la première fois, puis surveille le jeu |
 | `SharedBlacklist.exe voir "Harald Köttgrotta" --captures` | signalements, jets et captures d'un joueur |
-| `SharedBlacklist.exe retirer "Nom"` | retirer un membre (propriétaire du cercle) |
-| `SharedBlacklist.exe quitter-cercle` | quitter le cercle |
 | `SharedBlacklist.exe statut` | réglages et connexion |
 | `SharedBlacklist.exe dossier-wow "D:\Jeux\World of Warcraft\_forever_"` | si le jeu n'est pas trouvé |
 

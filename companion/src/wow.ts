@@ -166,7 +166,7 @@ export async function ensureDataAddon(wow: string) {
 export interface DataFile {
   format: number;
   syncedAt: number;
-  group: { id: string; name: string };
+  group: { id?: string; name: string };
   acked: Record<string, string>;
   rejected: Record<string, string>;
   entries: Record<string, unknown>[];

@@ -1,8 +1,8 @@
 {
   "name": "shared-blacklist-companion",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Application compagnon de l'add-on Shared Blacklist (WoW Forever) : partage la liste noire avec tes amis.",
+  "description": "Application compagnon de l'add-on Shared Blacklist (WoW Forever)  : partage la liste noire avec tous les joueurs.",
   "type": "module",
   "bin": {
     "sbl": "dist/sbl.cjs"

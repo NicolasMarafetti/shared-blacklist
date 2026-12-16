@@ -139,7 +139,7 @@ describe("fichiers du jeu", () => {
     const data = {
       format: 2,
       syncedAt: 1797300000,
-      group: { id: "g", name: "Les copains" },
+      group: { name: "Liste commune" },
       acked: { "Agouha Naincroyable:1797294395:1": "id-1" },
       rejected: {},
       entries: [{ id: "id-1", name: "Harald", surname: "Köttgrotta", note: 'a "b"', mine: true }],

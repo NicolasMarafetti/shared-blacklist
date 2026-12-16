@@ -1,6 +1,6 @@
 /**
  * Cycle complet de l'API sur une base Postgres en mémoire (PGlite) :
- * deux amis, un cercle, des signalements, des preuves et une capture.
+ * la liste commune, des signalements, des preuves et une capture.
  */
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
@@ -8,13 +8,9 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeAll, describe, expect, it } from "vitest";
 import { setDb, type Db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
-import { POST as createGroup } from "@/app/api/v1/groups/route";
-import { POST as join } from "@/app/api/v1/join/route";
-import { GET as me, PATCH as renameMe } from "@/app/api/v1/me/route";
+import { POST as registerRoute } from "@/app/api/v1/register/route";
+import { GET as me } from "@/app/api/v1/me/route";
 import { POST as rotate } from "@/app/api/v1/me/token/route";
-import { POST as invite } from "@/app/api/v1/groups/[groupId]/invites/route";
-import { GET as listMembers } from "@/app/api/v1/groups/[groupId]/members/route";
-import { DELETE as removeMember } from "@/app/api/v1/groups/[groupId]/members/[memberId]/route";
 import { POST as sync } from "@/app/api/v1/sync/route";
 import { GET as report } from "@/app/api/v1/reports/[reportId]/route";
 import { GET as getShot, PUT as putShot } from "@/app/api/v1/evidence/[evidenceId]/screenshot/route";
@@ -62,9 +58,14 @@ const rollEvidence = {
 };
 
 let alice: string; // jeton de Nicolas
-let bob: string; // jeton d'un ami
-let groupId: string;
-let code: string;
+let bob: string; // jeton d'un autre joueur
+const groupId = undefined; // les anciennes versions l'envoyaient : ignoré
+
+async function register(name?: string, ip?: string): Promise<Response> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  headers["x-forwarded-for"] = ip ?? `10.1.0.${++ipCounter % 250}`;
+  return registerRoute(new Request("http://test/api", { method: "POST", headers, body: JSON.stringify(name ? { name } : {}) }));
+}
 
 beforeAll(async () => {
   const client = new PGlite();
@@ -73,51 +74,22 @@ beforeAll(async () => {
   setDb(db as unknown as Db);
 });
 
-describe("cercle privé", () => {
-  it("crée un cercle sans compte", async () => {
-    const res = await createGroup(req("POST", { groupName: "Les copains", memberName: "Agouha" }));
+describe("inscription", () => {
+  it("inscrit l'application sans compte ni question", async () => {
+    const res = await register("Agouha");
     expect(res.status).toBe(201);
     const data = await res.json();
     expect(data.token).toMatch(/^sbl_/);
-    expect(data.group.role).toBe("owner");
-    expect(data.invite.code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
     alice = data.token;
-    groupId = data.group.id;
-    code = data.invite.code;
-  });
-
-  it("refuse un mauvais code sans créer de membre", async () => {
-    const res = await join(req("POST", { code: "AAAA-BBBB-CCCC", memberName: "Bob" }));
-    expect(res.status).toBe(404);
-  });
-
-  it("rejoint avec le code (minuscules et sans tirets acceptés)", async () => {
-    const res = await join(req("POST", { code: code.toLowerCase().replace(/-/g, " "), memberName: "Bob" }));
-    expect(res.status).toBe(201);
-    const data = await res.json();
-    expect(data.group.id).toBe(groupId);
-    bob = data.token;
-  });
-
-  it("liste les membres et les groupes", async () => {
-    const res = await listMembers(req("GET", undefined, bob), params({ groupId }));
-    const data = await res.json();
-    expect(data.members.map((m: { displayName: string }) => m.displayName)).toEqual(["Agouha", "Bob"]);
-    const meRes = await me(req("GET", undefined, alice));
-    const meData = await meRes.json();
-    expect(meData.groups[0]).toMatchObject({ id: groupId, role: "owner", members: 2 });
+    const empty = await registerRoute(new Request("http://test/api", { method: "POST", headers: { "x-forwarded-for": "10.9.9.9" } }));
+    expect(empty.status).toBe(201);
+    bob = (await empty.json()).token;
+    expect((await me(req("GET", undefined, alice))).status).toBe(200);
   });
 
   it("refuse un jeton invalide", async () => {
     const res = await me(req("GET", undefined, "sbl_" + "x".repeat(43)));
     expect(res.status).toBe(401);
-  });
-
-  it("crée une nouvelle invitation", async () => {
-    const res = await invite(req("POST", { maxUses: 1 }, bob), params({ groupId }));
-    expect(res.status).toBe(201);
-    const data = await res.json();
-    expect(data.invite.maxUses).toBe(1);
   });
 });
 
@@ -189,11 +161,27 @@ describe("synchronisation", () => {
     expect(data.rejected).toEqual({ "b:1": "not_author", "b:2": "not_author" });
   });
 
-  it("le même joueur signalé par l'ami : deux signalements", async () => {
+  it("le même joueur signalé par un autre : deux signalements", async () => {
     const ops = [{ op: "add", ref: "b:3", seq: 3, author: "Bob Ami", player: { ...harald, surname: "KÖTTGROTTA" }, category: "TOXIC" }];
     const data = await (await sync(req("POST", { groupId, ops }, bob))).json();
     expect(data.entries).toHaveLength(2);
+    expect(data.entries.every((e: { reporters: number }) => e.reporters === 2)).toBe(true);
     expect(new Set(data.entries.map((e: { name: string }) => e.name))).toEqual(new Set(["Harald"]));
+  });
+
+  it("un signalement seul, sans jet détecté, n'apparaît que chez son auteur", async () => {
+    const toto = { name: "Toto", surname: "Rapide", ruleset: "PVP", region: "EU" };
+    let data = await (await sync(req("POST", { groupId, ops: [{ op: "add", ref: "a:toto", seq: 20, player: toto, category: "TOXIC" }] }, alice))).json();
+    expect(data.entries.find((e: { name: string }) => e.name === "Toto")).toMatchObject({ mine: true, reporters: 1 });
+    data = await (await sync(req("POST", { groupId, ops: [] }, bob))).json();
+    expect(data.entries.some((e: { name: string }) => e.name === "Toto")).toBe(false);
+    // Un deuxième joueur le signale : visible par tous.
+    const carol = (await (await register("Carol")).json()).token;
+    await sync(req("POST", { ops: [{ op: "add", ref: "c:toto", seq: 1, player: toto, category: "SCAM" }] }, carol));
+    data = await (await sync(req("POST", { groupId, ops: [] }, bob))).json();
+    const seen = data.entries.filter((e: { name: string }) => e.name === "Toto");
+    expect(seen).toHaveLength(2);
+    expect(seen[0].reporters).toBe(2);
   });
 
   it("re-signaler le même joueur depuis un autre personnage modifie le signalement", async () => {
@@ -268,56 +256,51 @@ describe("synchronisation", () => {
     expect(data.entries.find((e: { mine: boolean }) => e.mine).note).toBe("ok");
     data = await (await sync(req("POST", { groupId, ops: [{ op: "remove", ref: "a:r", seq: 11, id: reportId }] }, alice))).json();
     expect(data.acked["a:r"]).toBe(reportId);
-    expect(data.entries.some((e: { mine: boolean }) => e.mine)).toBe(false);
+    expect(data.entries.some((e: { id: string }) => e.id === reportId)).toBe(false);
     // Retirer à nouveau : déjà fait, accepté.
     data = await (await sync(req("POST", { groupId, ops: [{ op: "remove", ref: "a:r2", seq: 12, id: reportId }] }, alice))).json();
     expect(data.acked["a:r2"]).toBe(reportId);
   });
 
-  it("un non-membre ne voit rien", async () => {
-    const res = await createGroup(req("POST", { groupName: "Autre", memberName: "Intrus" }));
-    const intruder = (await res.json()).token;
-    const out = await sync(req("POST", { groupId, ops: [] }, intruder));
-    expect(out.status).toBe(404);
+  it("une nouvelle inscription voit la liste commune", async () => {
+    const newcomer = (await (await register()).json()).token;
+    const out = await sync(req("POST", { ops: [] }, newcomer));
+    expect(out.status).toBe(200);
+    const data = await out.json();
+    // Toto (2 joueurs) est visible ; Harald n'a plus qu'un signalement sans jet détecté.
+    expect(data.entries.some((e: { name: string }) => e.name === "Toto")).toBe(true);
+    expect(data.entries.some((e: { name: string }) => e.name === "Harald")).toBe(false);
   });
 });
 
 describe("membres", () => {
-  it("renomme et change de jeton", async () => {
-    const res = await renameMe(req("PATCH", { memberName: "Bobby" }, bob));
-    expect(res.status).toBe(200);
+  it("change de jeton", async () => {
     const rotated = await (await rotate(req("POST", undefined, bob))).json();
     expect((await me(req("GET", undefined, bob))).status).toBe(401);
     bob = rotated.token;
     expect((await me(req("GET", undefined, bob))).status).toBe(200);
   });
-
-  it("seul le propriétaire retire un membre ; ses signalements partent avec lui", async () => {
-    const members = (await (await listMembers(req("GET", undefined, alice), params({ groupId }))).json()).members;
-    const bobId = members.find((m: { displayName: string }) => m.displayName === "Bobby").id;
-    const aliceId = members.find((m: { displayName: string }) => m.displayName === "Agouha").id;
-    const denied = await removeMember(req("DELETE", undefined, bob), params({ groupId, memberId: aliceId }));
-    expect(denied.status).toBe(403);
-    const ok = await removeMember(req("DELETE", undefined, alice), params({ groupId, memberId: bobId }));
-    expect(ok.status).toBe(200);
-    const data = await (await sync(req("POST", { groupId, ops: [] }, alice))).json();
-    expect(data.entries).toHaveLength(0);
-  });
 });
 
 describe("limites", () => {
-  it("limite la création de cercles par adresse", async () => {
+  it("limite les inscriptions par adresse", async () => {
     let last = 0;
-    for (let i = 0; i < 7; i++) {
-      const res = await createGroup(
-        new Request("http://test/api", {
-          method: "POST",
-          headers: { "x-forwarded-for": "192.168.1.1", "content-type": "application/json" },
-          body: JSON.stringify({ groupName: "Spam", memberName: "Spam" }),
-        }),
-      );
-      last = res.status;
-    }
+    for (let i = 0; i < 12; i++) last = (await register("Spam", "192.168.1.1")).status;
     expect(last).toBe(429);
+  });
+
+  it("limite les nouveaux signalements par jour ; le surplus reste en attente", async () => {
+    const spammer = (await (await register("Spammeur")).json()).token;
+    const ops = Array.from({ length: 32 }, (_, i) => ({
+      op: "add",
+      ref: `s:${i}`,
+      seq: i,
+      player: { name: "Cible", surname: `Numero${String.fromCharCode(97 + (i % 26))}${i}`.replace(/\d/g, ""), ruleset: "PVP" },
+      category: "OTHER",
+    }));
+    const data = await (await sync(req("POST", { ops }, spammer))).json();
+    expect(Object.keys(data.acked).length).toBeLessThanOrEqual(30);
+    expect(data.acked["s:31"]).toBeUndefined();
+    expect(data.rejected["s:31"]).toBeUndefined();
   });
 });

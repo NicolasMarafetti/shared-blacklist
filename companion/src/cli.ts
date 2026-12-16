@@ -1,11 +1,11 @@
 /**
  * Shared Blacklist — application compagnon.
  *
- * Double-clic (sans argument) : la première fois, on crée ou rejoint un
- * cercle ; ensuite, l'application surveille le jeu et synchronise la liste.
+ * Double-clic (sans argument) : l'application s'inscrit toute seule la
+ * première fois (aucune question), puis surveille le jeu et synchronise la
+ * liste commune à tous les joueurs.
  */
 import { promises as fs } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Api, APP_VERSION, ServerError, type ReportDetails } from "./api.js";
@@ -88,47 +88,22 @@ async function ensureWow(config: Config, ask?: Asker): Promise<string> {
 }
 
 // ---------------------------------------------------------------------------
-// Cercle
+// Inscription (automatique, sans compte ni question)
 // ---------------------------------------------------------------------------
 
-function showInvite(code: string, expiresAt: string, maxUses: number) {
-  say();
-  say(`  Code d'invitation : ${code}`);
-  say(`  (valable jusqu'au ${new Date(expiresAt).toLocaleString("fr-FR")}, ${maxUses} personne(s) au plus)`);
-  say();
-  say("  Envoie ce code à tes amis. Chacun lance l'application et choisit « Rejoindre un cercle ».");
-  say();
-}
-
-async function createGroup(config: Config, groupName: string, memberName: string) {
-  if (config.groupId) fail(`Tu fais déjà partie du cercle « ${config.groupName} ». (sbl quitter-cercle pour en changer)`);
-  const api = new Api(config);
-  const res = await api.createGroup(groupName, config.token ? undefined : memberName);
-  if (res.token) config.token = res.token;
-  config.memberName = res.member.displayName;
-  config.groupId = res.group.id;
-  config.groupName = res.group.name;
-  await saveConfig(config);
-  say(`Cercle « ${res.group.name} » créé. Tu en es le propriétaire.`);
-  showInvite(res.invite.code, res.invite.expiresAt, res.invite.maxUses);
-}
-
-async function joinGroup(config: Config, code: string, memberName: string) {
-  if (config.groupId) fail(`Tu fais déjà partie du cercle « ${config.groupName} ». (sbl quitter-cercle pour en changer)`);
-  const api = new Api(config);
-  const res = await api.join(code, config.token ? undefined : memberName);
-  if (res.token) config.token = res.token;
-  config.memberName = res.member.displayName;
-  config.groupId = res.group.id;
-  config.groupName = res.group.name;
-  await saveConfig(config);
-  say(`Bienvenue dans le cercle « ${res.group.name} ».`);
-}
-
-function requireGroup(config: Config) {
-  if (!config.token || !config.groupId) {
-    fail("Tu ne fais encore partie d'aucun cercle. Lance l'application sans rien taper pour en créer ou en rejoindre un.");
+async function ensureRegistered(config: Config) {
+  // Réglages d'une ancienne version (cercles) : plus utilisés. Le jeton reste valable.
+  const old = config as Config & Record<string, unknown>;
+  const stale = ["groupId", "groupName", "memberName"].filter((k) => k in old);
+  for (const k of stale) delete old[k];
+  if (config.token) {
+    if (stale.length) await saveConfig(config);
+    return;
   }
+  const res = await new Api(config).register();
+  config.token = res.token;
+  await saveConfig(config);
+  say("Application inscrite : tu partages maintenant la liste commune.");
 }
 
 // ---------------------------------------------------------------------------
@@ -151,13 +126,13 @@ async function runSync(config: Config, quietIfNothing = false) {
 }
 
 async function watch(config: Config) {
-  requireGroup(config);
   await ensureWow(config);
-  say(`Shared Blacklist ${APP_VERSION} — cercle « ${config.groupName} » — ${config.wow}`);
+  await ensureRegistered(config);
+  say(`Shared Blacklist ${APP_VERSION} — liste commune — ${config.wow}`);
   say("L'application surveille le jeu : laisse cette fenêtre ouverte (tu peux la réduire).");
   say("En jeu, la liste se met à jour à la connexion ou avec /reload.");
   say();
-  const PERIOD = 5 * 60 * 1000; // récupère les signalements des amis
+  const PERIOD = 5 * 60 * 1000; // récupère les signalements des autres joueurs
   let stamp = savedVariablesStamp(config.wow!);
   let lastSync = 0;
   let busy = false;
@@ -179,7 +154,7 @@ async function watch(config: Config) {
     } catch (err) {
       failures++;
       if (err instanceof ServerError && err.status === 401) {
-        logLine("Ton jeton n'est plus valable (changé ou retiré du cercle). Relance l'application pour te reconnecter.");
+        logLine("Ton jeton n'est plus valable (il a été remplacé). Relance l'application.");
         process.exit(1);
       }
       if (failures <= 3 || failures % 12 === 0) logLine(`Échec de la synchronisation : ${(err as Error).message}`);
@@ -202,9 +177,9 @@ function playerName(p: { name: string; surname: string | null }) {
 }
 
 async function show(config: Config, query: string, download: boolean) {
-  requireGroup(config);
+  await ensureRegistered(config);
   const api = new Api(config);
-  const res = await api.sync(config.groupId!, []);
+  const res = await api.sync([]);
   const q = query.toLowerCase().trim();
   const matches = res.entries.filter((e) => {
     const full = `${e.name} ${e.surname ?? ""}`.toLowerCase().trim();
@@ -269,37 +244,6 @@ async function downloadShots(api: Api, r: ReportDetails) {
   }
 }
 
-async function members(config: Config) {
-  requireGroup(config);
-  const { members } = await new Api(config).members(config.groupId!);
-  say(`Cercle « ${config.groupName} » : ${members.length} membre(s)`);
-  for (const m of members) {
-    const role = m.role === "owner" ? " (propriétaire)" : "";
-    say(`  ${m.displayName}${role}${m.me ? " — toi" : ""} — ${m.reports} signalement(s), arrivé le ${new Date(m.joinedAt).toLocaleDateString("fr-FR")}`);
-  }
-}
-
-async function removeMember(config: Config, name: string) {
-  requireGroup(config);
-  const api = new Api(config);
-  const { members } = await api.members(config.groupId!);
-  const target = members.filter((m) => m.displayName.toLowerCase() === name.toLowerCase());
-  if (target.length !== 1) fail(target.length ? `Plusieurs membres s'appellent « ${name} ».` : `Aucun membre ne s'appelle « ${name} ».`);
-  await api.removeMember(config.groupId!, target[0].id);
-  say(`${target[0].displayName} ne fait plus partie du cercle ; ses signalements sont retirés.`);
-}
-
-async function leave(config: Config) {
-  requireGroup(config);
-  const api = new Api(config);
-  const me = await api.me();
-  await api.removeMember(config.groupId!, me.member.id);
-  delete config.groupId;
-  delete config.groupName;
-  await saveConfig(config);
-  say("Tu as quitté le cercle.");
-}
-
 async function status(config: Config) {
   say(`Shared Blacklist ${APP_VERSION}`);
   say(`Réglages : ${configFile()}`);
@@ -314,14 +258,13 @@ async function status(config: Config) {
   }
   if (config.token) {
     try {
-      const me = await new Api(config).me();
-      say(`Membre : ${me.member.displayName}`);
-      for (const g of me.groups) say(`  Cercle « ${g.name} » (${g.members} membre(s))${g.id === config.groupId ? " — actif" : ""}`);
+      await new Api(config).me();
+      say("Inscrite : oui (liste commune)");
     } catch (err) {
       say(`Jeton : refusé (${(err as Error).message})`);
     }
   } else {
-    say("Pas encore de cercle.");
+    say("Pas encore inscrite : lance l'application sans rien taper.");
   }
 }
 
@@ -331,35 +274,16 @@ async function status(config: Config) {
 
 type Asker = (q: string) => Promise<string>;
 
-async function setup(config: Config, ask: Asker) {
+async function setup(config: Config, ask?: Asker) {
   say("Bienvenue dans Shared Blacklist !");
-  say("Cette application partage ta liste noire WoW Forever avec tes amis.");
+  say("Cette application partage ta liste noire WoW Forever avec tous les joueurs qui l'utilisent.");
+  say("Un joueur n'apparaît chez les autres que s'il est signalé par 2 personnes différentes, ou si");
+  say("l'add-on a détecté un jet anormal. Tes propres signalements, tu les vois toujours.");
   say("Elle lit seulement les données de l'add-on Shared Blacklist et écrit seulement dans son add-on de données.");
   say("Elle ne demande ni ne lit jamais tes identifiants Battle.net.");
   say();
   await ensureWow(config, ask);
-  for (;;) {
-    say("  1. Rejoindre le cercle d'un ami (avec un code d'invitation)");
-    say("  2. Créer un nouveau cercle");
-    const choice = (await ask("Ton choix (1 ou 2) : ")).trim();
-    try {
-      if (choice === "1") {
-        const code = await ask("Code d'invitation : ");
-        const name = await ask("Ton nom dans le cercle (ex. ton personnage principal) : ");
-        await joinGroup(config, code.trim(), name.trim());
-        return;
-      }
-      if (choice === "2") {
-        const group = await ask("Nom du cercle (ex. Les copains) : ");
-        const name = await ask("Ton nom dans le cercle (ex. ton personnage principal) : ");
-        await createGroup(config, group.trim(), name.trim());
-        return;
-      }
-    } catch (err) {
-      say(`Ça n'a pas marché : ${(err as Error).message}`);
-      say();
-    }
-  }
+  await ensureRegistered(config);
 }
 
 // ---------------------------------------------------------------------------
@@ -369,37 +293,23 @@ async function setup(config: Config, ask: Asker) {
 function help() {
   say(`Shared Blacklist ${APP_VERSION} — application compagnon
 
-Sans rien taper : crée ou rejoint un cercle la première fois, puis surveille le jeu.
+Sans rien taper : surveille le jeu et synchronise la liste commune (inscription
+automatique la première fois, sans question).
 
-  sbl creer-cercle "Nom du cercle" "Ton nom"   crée un cercle et donne un code d'invitation
-  sbl rejoindre CODE "Ton nom"                 rejoint le cercle d'un ami
-  sbl inviter                                  nouveau code d'invitation
-  sbl membres                                  membres du cercle
-  sbl retirer "Nom"                            retire un membre (propriétaire)
-  sbl quitter-cercle                           quitte le cercle
   sbl synchroniser                             une synchronisation, puis s'arrête
   sbl surveiller                               surveille le jeu et synchronise (par défaut)
   sbl voir "Prénom Nom" [--captures]           signalements et preuves d'un joueur
   sbl statut                                   réglages et connexion
   sbl dossier-wow "chemin"                     dossier du jeu (_forever_)
-  sbl renommer "Ton nom"                       change ton nom dans le cercle
   sbl nouveau-jeton                            remplace ton jeton personnel`);
 }
 
 const ALIASES: Record<string, string> = {
-  "create-group": "creer-cercle",
-  "créer-cercle": "creer-cercle",
-  join: "rejoindre",
-  invite: "inviter",
-  members: "membres",
-  remove: "retirer",
-  leave: "quitter-cercle",
   sync: "synchroniser",
   watch: "surveiller",
   show: "voir",
   status: "statut",
   "wow-path": "dossier-wow",
-  rename: "renommer",
   "rotate-token": "nouveau-jeton",
   help: "aide",
   "--help": "aide",
@@ -412,13 +322,12 @@ async function main(argv: string[]) {
   const command = rawCommand ? (ALIASES[rawCommand] ?? rawCommand) : "";
 
   if (command === "") {
-    if (!config.groupId) {
-      if (!process.stdin.isTTY) return help();
-      const rl = createInterface({ input: process.stdin, output: process.stdout });
+    if (!config.token) {
+      const rl = process.stdin.isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : null;
       try {
-        await setup(config, (q) => rl.question(q));
+        await setup(config, rl ? (q) => rl.question(q) : undefined);
       } finally {
-        rl.close();
+        rl?.close();
       }
       say("C'est prêt. Pense à laisser cette fenêtre ouverte quand tu joues.");
       say();
@@ -429,29 +338,9 @@ async function main(argv: string[]) {
   switch (command) {
     case "aide":
       return help();
-    case "creer-cercle":
-      if (args.length < 1) fail('Utilisation : sbl creer-cercle "Nom du cercle" "Ton nom"');
-      await ensureWow(config).catch(() => undefined);
-      return createGroup(config, args[0], args[1] ?? os.userInfo().username);
-    case "rejoindre":
-      if (args.length < 2 && !config.token) fail('Utilisation : sbl rejoindre CODE "Ton nom"');
-      await ensureWow(config).catch(() => undefined);
-      return joinGroup(config, args[0], args[1]);
-    case "inviter": {
-      requireGroup(config);
-      const { invite } = await new Api(config).invite(config.groupId!);
-      return showInvite(invite.code, invite.expiresAt, invite.maxUses);
-    }
-    case "membres":
-      return members(config);
-    case "retirer":
-      if (!args[0]) fail('Utilisation : sbl retirer "Nom"');
-      return removeMember(config, args[0]);
-    case "quitter-cercle":
-      return leave(config);
     case "synchroniser":
-      requireGroup(config);
       await ensureWow(config);
+      await ensureRegistered(config);
       await runSync(config);
       return;
     case "surveiller":
@@ -469,17 +358,8 @@ async function main(argv: string[]) {
       say(`Dossier du jeu : ${wow}`);
       return;
     }
-    case "renommer": {
-      if (!args[0]) fail('Utilisation : sbl renommer "Ton nom"');
-      requireGroup(config);
-      const res = await new Api(config).rename(args[0]);
-      config.memberName = res.member.displayName;
-      await saveConfig(config);
-      say(`Tu t'appelles maintenant « ${res.member.displayName} » dans le cercle.`);
-      return;
-    }
     case "nouveau-jeton": {
-      requireGroup(config);
+      await ensureRegistered(config);
       const res = await new Api(config).rotateToken();
       config.token = res.token;
       await saveConfig(config);

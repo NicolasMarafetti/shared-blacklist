@@ -129,7 +129,7 @@ export const opSchema = z.discriminatedUnion("op", [addOp, editOp, removeOp]);
 export type Op = z.infer<typeof opSchema>;
 
 export const syncBody = z.object({
-  groupId: z.uuid(),
+  groupId: z.string().max(80).optional(),
   ops: z.array(z.unknown()).max(500).default([]),
   client: z
     .object({ app: z.string().max(40).optional(), addon: z.string().max(40).optional() })
@@ -143,11 +143,6 @@ export const memberName = z
   .transform((s) => cleanText(s, 40))
   .refine((s) => s.length >= 2, "2 caractères au moins");
 
-export const groupName = z
-  .string()
-  .max(200)
-  .transform((s) => cleanText(s, 40))
-  .refine((s) => s.length >= 2, "2 caractères au moins");
 
 export function evidenceKey(e: Evidence): string {
   if (e.kind === "screenshot") return `screenshot:nil:${e.at}:nil`;

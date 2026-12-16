@@ -28,8 +28,8 @@ export default function Home() {
         <p className="eyebrow">Add-on pour WoW Forever</p>
         <h1>Shared Blacklist</h1>
         <p className="lead">
-          La liste noire partagée entre amis : signale un ninja-looteur, un joueur toxique ou un arnaqueur, et tes amis
-          sont prévenus quand il rejoint leur groupe.
+          Une liste noire commune à tous les joueurs : signale un ninja-looteur, un joueur toxique ou un arnaqueur, et
+          les autres joueurs sont prévenus quand il rejoint leur groupe.
         </p>
 
         <div className="downloads">
@@ -71,8 +71,8 @@ export default function Home() {
           <li>
             <h3>Lance l&apos;application</h3>
             <p>
-              Double-clique sur <code>SharedBlacklist.exe</code>. La première fois, choisis de rejoindre le cercle d&apos;un
-              ami avec son code d&apos;invitation (par exemple <code>K7QF-3MZP-WX2D</code>) ou de créer ton propre cercle.
+              Double-clique sur <code>SharedBlacklist.exe</code>. La première fois, elle trouve le dossier du jeu et
+              s&apos;inscrit toute seule : pas de compte, pas de code, aucune question.
             </p>
           </li>
           <li>
@@ -83,6 +83,16 @@ export default function Home() {
             </p>
           </li>
         </ol>
+      </section>
+
+      <section>
+        <h2>Une seule liste pour tous</h2>
+        <p>
+          Tous ceux qui ont l&apos;application partagent la même liste. Pour que personne ne puisse salir quelqu&apos;un
+          tout seul, un joueur n&apos;apparaît chez les autres que s&apos;il a été signalé par <strong>deux joueurs
+          différents</strong>, ou si l&apos;add-on a repéré un jet anormal (les jets de l&apos;objet sont joints en
+          preuve). Tes propres signalements, tu les vois toujours.
+        </p>
       </section>
 
       <section className="note">
@@ -116,8 +126,9 @@ export default function Home() {
 
       <footer>
         <p lang="en">
-          Shared Blacklist is a friends-only shared blacklist for WoW Forever. Download the Windows companion app above,
-          then create or join a circle. Free, no Battle.net credentials, game data only.
+          Shared Blacklist is one blacklist shared by all players of WoW Forever. Download the add-on and the Windows
+          companion app above; the app signs itself up, no account or code. A player shows up for others once two
+          different players reported them. Free, no Battle.net credentials, game data only.
         </p>
       </footer>
     </main>

@@ -1,7 +1,7 @@
 /** Appels au serveur Shared Blacklist. */
 import type { Config } from "./config.js";
 
-export const APP_VERSION = "0.2.0";
+export const APP_VERSION = "0.3.0";
 
 export class ServerError extends Error {
   constructor(
@@ -19,19 +19,6 @@ export interface SyncResponse {
   entries: Record<string, unknown>[];
   uploads: { evidenceId: string; reportId: string; takenAt: number }[];
   syncedAt: number;
-}
-
-export interface Group {
-  id: string;
-  name: string;
-  role: "owner" | "moderator" | "member";
-  members?: number;
-}
-
-export interface Invite {
-  code: string;
-  expiresAt: string;
-  maxUses: number;
 }
 
 export class Api {
@@ -78,50 +65,21 @@ export class Api {
     return this.request<{ ok: boolean; db?: boolean }>("GET", "/api/health");
   }
 
-  createGroup(groupName: string, memberName?: string) {
-    return this.request<{ token?: string; member: { id: string; displayName: string }; group: Group; invite: Invite }>(
-      "POST",
-      "/api/v1/groups",
-      { groupName, memberName },
-    );
-  }
-
-  join(code: string, memberName?: string) {
-    return this.request<{ token?: string; member: { id: string; displayName: string }; group: Group }>(
-      "POST",
-      "/api/v1/join",
-      { code, memberName },
-    );
+  /** Inscription automatique : un jeton personnel, sans compte ni question. */
+  register(name?: string) {
+    return this.request<{ token: string; member: { id: string } }>("POST", "/api/v1/register", name ? { name } : {});
   }
 
   me() {
-    return this.request<{ member: { id: string; displayName: string }; groups: Group[] }>("GET", "/api/v1/me");
-  }
-
-  rename(memberName: string) {
-    return this.request<{ member: { id: string; displayName: string } }>("PATCH", "/api/v1/me", { memberName });
+    return this.request<{ member: { id: string } }>("GET", "/api/v1/me");
   }
 
   rotateToken() {
     return this.request<{ token: string }>("POST", "/api/v1/me/token");
   }
 
-  invite(groupId: string, maxUses?: number, days?: number) {
-    return this.request<{ invite: Invite }>("POST", `/api/v1/groups/${groupId}/invites`, { maxUses, days });
-  }
-
-  members(groupId: string) {
-    return this.request<{
-      members: { id: string; displayName: string; role: string; joinedAt: string; lastSeenAt: string | null; reports: number; me: boolean }[];
-    }>("GET", `/api/v1/groups/${groupId}/members`);
-  }
-
-  removeMember(groupId: string, memberId: string) {
-    return this.request<{ ok: boolean }>("DELETE", `/api/v1/groups/${groupId}/members/${memberId}`);
-  }
-
-  sync(groupId: string, ops: unknown[]) {
-    return this.request<SyncResponse>("POST", "/api/v1/sync", { groupId, ops, client: { app: APP_VERSION } });
+  sync(ops: unknown[]) {
+    return this.request<SyncResponse>("POST", "/api/v1/sync", { ops, client: { app: APP_VERSION } });
   }
 
   report(reportId: string) {

@@ -17,19 +17,19 @@ export interface SyncSummary {
 }
 
 export async function syncOnce(config: Config, log: (msg: string) => void = () => {}): Promise<SyncSummary> {
-  if (!config.token || !config.groupId) throw new Error("Pas encore de cercle : crée-le ou rejoins-le d'abord.");
+  if (!config.token) throw new Error("L'application n'est pas encore inscrite : lance-la une fois sans rien taper.");
   if (!config.wow) throw new Error("Dossier de WoW Forever inconnu.");
   const api = new Api(config);
 
   const { ops, errors } = await readAllOutboxes(config.wow);
   for (const e of errors) log(`Fichier illisible, ignoré : ${e}`);
 
-  const result = await api.sync(config.groupId, ops);
+  const result = await api.sync(ops);
 
   const written = await writeDataLua(config.wow, {
     format: 2,
     syncedAt: result.syncedAt,
-    group: { id: config.groupId, name: config.groupName ?? "" },
+    group: { name: "Liste commune" },
     acked: result.acked,
     rejected: result.rejected,
     entries: result.entries,

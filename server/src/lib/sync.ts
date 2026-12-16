@@ -8,7 +8,10 @@
  */
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Member } from "./auth";
+import { DAILY_REPORTS, MIN_REPORTERS } from "./community";
 import { getDb } from "./db/client";
+import { ApiError } from "./http";
+import { rateLimit } from "./rate-limit";
 import { evidence, members, players, reports, screenshots } from "./db/schema";
 import {
   evidenceKey,
@@ -50,6 +53,8 @@ export interface Entry {
   hasEvidence: boolean;
   detected: boolean;
   screenshots: number;
+  /** Nombre de joueurs différents qui ont signalé ce joueur. */
+  reporters: number;
   /** Heures des captures partagées, pour les entrées de ce membre (pour pouvoir les retirer). */
   shots?: number[];
   mine: boolean;
@@ -122,6 +127,9 @@ async function applyAdd(op: AddOp, member: Member, groupId: string): Promise<str
     .where(and(eq(reports.authorId, member.id), eq(reports.clientRef, op.ref)));
   if (done) return done.id;
 
+  // Contre le spam : un nombre limité de nouveaux signalements par jour
+  // (au-delà, l'opération reste dans la file et repart plus tard).
+  await rateLimit(`reports:${member.id}`, DAILY_REPORTS, 24 * 3600);
   const playerId = await upsertPlayer(op.player);
   const [existing] = await db
     .select({ id: reports.id })
@@ -232,6 +240,7 @@ export async function applyOps(rawOps: unknown[], member: Member, groupId: strin
       else acked[op.ref] = await applyRemove(op, member, groupId);
     } catch (err) {
       if (err instanceof Rejected) rejected[op.ref] = err.message;
+      else if (err instanceof ApiError && err.status === 429) continue;
       else throw err;
     }
   }
@@ -244,6 +253,7 @@ export async function groupEntries(groupId: string, memberId: string): Promise<E
   const rows = await db
     .select({
       id: reports.id,
+      playerId: reports.playerId,
       name: players.name,
       surname: players.surname,
       ruleset: players.ruleset,
@@ -270,7 +280,24 @@ export async function groupEntries(groupId: string, memberId: string): Promise<E
     .limit(5000);
   if (rows.length === 0) return [];
 
-  const ids = rows.map((r) => r.id);
+  // Liste commune : un joueur n'apparaît chez les autres que s'il est signalé
+  // par MIN_REPORTERS personnes, ou si l'add-on a détecté un jet anormal.
+  const reportersOf = new Map<string, Set<string>>();
+  const detectedPlayers = new Set<string>();
+  for (const r of rows) {
+    if (!reportersOf.has(r.playerId)) reportersOf.set(r.playerId, new Set());
+    reportersOf.get(r.playerId)!.add(r.authorId);
+    if (r.source === "addon_detected") detectedPlayers.add(r.playerId);
+  }
+  const visible = rows.filter(
+    (r) =>
+      r.authorId === memberId ||
+      detectedPlayers.has(r.playerId) ||
+      (reportersOf.get(r.playerId)?.size ?? 0) >= MIN_REPORTERS,
+  );
+  if (visible.length === 0) return [];
+
+  const ids = visible.map((r) => r.id);
   const counts = await db
     .select({
       reportId: evidence.reportId,
@@ -283,7 +310,7 @@ export async function groupEntries(groupId: string, memberId: string): Promise<E
     .groupBy(evidence.reportId);
   const byReport = new Map(counts.map((c) => [c.reportId, c]));
 
-  return rows.map((r) => {
+  return visible.map((r) => {
     const c = byReport.get(r.id);
     return {
       id: r.id,
@@ -304,6 +331,7 @@ export async function groupEntries(groupId: string, memberId: string): Promise<E
       hasEvidence: (c?.total ?? 0) > 0,
       detected: r.source === "addon_detected",
       screenshots: c?.shots ?? 0,
+      reporters: reportersOf.get(r.playerId)?.size ?? 1,
       ...(r.authorId === memberId && c?.shotTimes?.length ? { shots: c.shotTimes.map(Number) } : {}),
       mine: r.authorId === memberId,
     };
