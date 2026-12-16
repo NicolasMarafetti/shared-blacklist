@@ -4,6 +4,7 @@ node_modules
 .env*.local
 .vercel
 dist
+release
 *.log
 *.tsbuildinfo
 next-env.d.ts

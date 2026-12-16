@@ -3,15 +3,16 @@
 Partage la liste noire de l'add-on **Shared Blacklist** (WoW Forever) entre tous les joueurs qui ont l'application : une seule liste commune.
 
 - `server/` : site et serveur Next.js + Postgres (Neon), hébergés sur Vercel : https://shared-blacklist.vercel.app (page de téléchargement + API)
-- `companion/` : application Windows qui fait le lien entre le jeu et le serveur
+- `desktop/` : application Windows (Electron, installeur `SharedBlacklist-Setup.exe`) qui fait le lien entre le jeu et le serveur
+- `companion/` : le moteur de synchronisation (lecture des SavedVariables, envoi, `Data.lua`), utilisé par `desktop/` ; il existe aussi seul, en ligne de commande
 - L'add-on est dans un autre dépôt : `NicolasMarafetti/SharedBlacklist` (conception détaillée : `DESIGN.md` de ce dépôt-là)
 
 ## Guide pour les joueurs
 
 1. **Installer l'add-on** : télécharger le .zip sur https://shared-blacklist.vercel.app et le décompresser dans `World of Warcraft\_forever_\Interface\AddOns\` (on obtient le dossier `SharedBlacklist`).
-2. **Télécharger l'application** sur https://shared-blacklist.vercel.app et lancer `SharedBlacklist.exe` (double-clic). Windows peut afficher « Windows a protégé votre ordinateur » parce que le fichier n'est pas signé : *Informations complémentaires* → *Exécuter quand même*.
+2. **Télécharger l'application** sur https://shared-blacklist.vercel.app et lancer `SharedBlacklist-Setup.exe` (double-clic) : elle s'installe et s'ouvre. Windows peut afficher « Windows a protégé votre ordinateur » parce que le fichier n'est pas signé : *Informations complémentaires* → *Exécuter quand même*.
 3. La première fois, l'application trouve le dossier du jeu et s'inscrit toute seule : pas de compte, pas de code, aucune question.
-4. **Laisse la fenêtre ouverte quand tu joues** (tu peux la réduire). En jeu, la liste se met à jour à la connexion ou avec `/reload`.
+4. **Laisse-la tourner quand tu joues** : la croix la range dans la zone de notification, et elle peut se lancer avec Windows (proposé au premier lancement, modifiable dans Réglages). Sa fenêtre montre la liste commune et les preuves de chaque signalement. En jeu, la liste se met à jour à la connexion ou avec `/reload`.
 
 Un joueur n'apparaît chez les autres que s'il a été signalé par **deux joueurs différents**, ou si l'add-on a repéré un jet anormal (jets de l'objet en preuve). Ses propres signalements, on les voit toujours. Chaque joueur peut faire 30 nouveaux signalements par jour ; au-delà, ils attendent le lendemain.
 
@@ -51,7 +52,21 @@ npm run dev         # avec DATABASE_URL dans .env.local
 - Vercel : projet `shared-blacklist`, dossier racine `server`, base Neon reliée par l'intégration (variables `DATABASE_URL…` fournies). Chaque push sur `main` déploie.
 - Les commits doivent utiliser une adresse liée au compte GitHub, sinon Vercel bloque le déploiement (ce dépôt utilise l'adresse `…@users.noreply.github.com`).
 
-### Application compagnon
+### Application Windows (`desktop/`)
+
+```
+cd desktop
+npm install
+npm start                   # compile et ouvre l'application
+npm run dist                # fabrique release/SharedBlacklist-Setup.exe (sous Windows)
+npm run icon                # refait les icônes depuis build/icon.svg
+```
+
+- Electron ; le code de synchronisation est celui de `companion/src`, compilé dans l'application par esbuild (`scripts/build.mjs`). Réglages de la fenêtre : `%APPDATA%\SharedBlacklist\app\settings.json`, à côté du `config.json` (et du jeton) de la version en ligne de commande, repris tel quel.
+- Pour regarder l'interface avec une liste fictive : `node scripts/build.mjs --dev && set SBL_DEMO=1 && npx electron .` (les données fictives ne sont jamais dans l'application livrée).
+- **Publier une version** : changer `version` dans `desktop/package.json`, puis pousser un tag `desktop-vX.Y.Z` du même numéro. Le workflow `Desktop` fabrique l'installeur sous Windows et le publie dans une release. Le site renvoie `/SharedBlacklist-Setup.exe` vers la dernière release et sert sa version dans `/SharedBlacklist-Setup.json` (l'application s'en sert pour annoncer les mises à jour). Vercel ne peut pas fabriquer l'installeur : sous Linux, electron-builder a besoin de Wine pour le désinstalleur NSIS. Il faut donc que le dépôt soit public, pour que le lien de téléchargement marche sans compte GitHub.
+
+### Application en ligne de commande (`companion/`)
 
 ```
 cd companion

@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { installerInfo } from "@/lib/desktop-release";
 
 export const dynamic = "force-static";
+export const revalidate = 600;
 
 type ExeInfo = { version: string; size: number; sha256: string; builtAt: string };
 
@@ -19,8 +21,9 @@ function frenchDate(iso: string) {
   return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
 }
 
-export default function Home() {
+export default async function Home() {
   const exe = exeInfo();
+  const setup = await installerInfo();
 
   return (
     <main>
@@ -40,7 +43,17 @@ export default function Home() {
             <p className="meta">Fichier .zip · toujours la dernière version</p>
           </div>
           <div className="download">
-            {exe ? (
+            {setup ? (
+              <>
+                <a className="button" href="/SharedBlacklist-Setup.exe">
+                  Télécharger l&apos;application Windows
+                </a>
+                <p className="meta">
+                  Installeur · version {setup.version} · {(setup.size / 1048576).toFixed(0)} Mo ·{" "}
+                  {frenchDate(setup.builtAt)}
+                </p>
+              </>
+            ) : exe ? (
               <>
                 <a className="button" href="/SharedBlacklist.exe" download>
                   Télécharger l&apos;application Windows
@@ -69,17 +82,19 @@ export default function Home() {
             </p>
           </li>
           <li>
-            <h3>Lance l&apos;application</h3>
+            <h3>Installe l&apos;application</h3>
             <p>
-              Double-clique sur <code>SharedBlacklist.exe</code>. La première fois, elle trouve le dossier du jeu et
-              s&apos;inscrit toute seule : pas de compte, pas de code, aucune question.
+              Double-clique sur <code>SharedBlacklist-Setup.exe</code> : elle s&apos;installe et s&apos;ouvre toute
+              seule. La première fois, elle trouve le dossier du jeu et s&apos;inscrit : pas de compte, pas de code.
             </p>
           </li>
           <li>
-            <h3>Joue en la laissant ouverte</h3>
+            <h3>Joue, elle veille</h3>
             <p>
-              Tu peux réduire la fenêtre. En jeu, la liste se met à jour à la connexion ou avec <code>/reload</code>.
-              Vérifie dans la liste des add-ons que <em>Shared Blacklist (data)</em> est coché.
+              Elle se range près de l&apos;horloge et peut se lancer avec Windows. Dans sa fenêtre : la liste
+              commune, les preuves de chaque signalement (jets de dés, captures). En jeu, la liste se met à jour à la
+              connexion ou avec <code>/reload</code>. Vérifie dans la liste des add-ons que{" "}
+              <em>Shared Blacklist (data)</em> est coché.
             </p>
           </li>
         </ol>
@@ -101,9 +116,15 @@ export default function Home() {
           L&apos;application n&apos;est pas signée par un éditeur payant, donc Windows peut afficher cet avertissement. Clique
           sur <em>Informations complémentaires</em>, puis <em>Exécuter quand même</em>.
         </p>
-        {exe && (
+        {setup && (
           <p className="hash">
-            Empreinte SHA-256 : <code>{exe.sha256}</code>
+            Empreinte SHA-256 de l&apos;installeur : <code>{setup.sha256}</code>
+          </p>
+        )}
+        {setup && exe && (
+          <p className="hash">
+            Sans installation, en ligne de commande : <a href="/SharedBlacklist.exe">SharedBlacklist.exe</a> (version{" "}
+            {exe.version}, empreinte <code>{exe.sha256}</code>).
           </p>
         )}
       </section>

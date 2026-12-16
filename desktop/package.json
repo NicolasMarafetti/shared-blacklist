@@ -1,0 +1,64 @@
+{
+  "name": "shared-blacklist-desktop",
+  "productName": "Shared Blacklist",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Shared Blacklist : application Windows qui partage la liste noire de WoW Forever.",
+  "author": "AgouhaForever",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron .",
+    "typecheck": "tsc --noEmit",
+    "icon": "node scripts/icon.mjs",
+    "dist": "node scripts/build.mjs && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/cinzel-decorative": "^5.3.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "build": {
+    "appId": "app.sharedblacklist.desktop",
+    "productName": "Shared Blacklist",
+    "copyright": "AgouhaForever",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "package.json"
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "executableName": "SharedBlacklist"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "SharedBlacklist-Setup.exe",
+      "shortcutName": "Shared Blacklist",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "include": "build/installer.nsh",
+      "language": "1036"
+    }
+  }
+}

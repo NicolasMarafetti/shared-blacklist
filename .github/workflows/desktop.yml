@@ -1,0 +1,65 @@
+# Fabrique l'application Windows (Electron) et la publie dans une release du dépôt.
+# Le site (/SharedBlacklist-Setup.exe) renvoie toujours vers la dernière release.
+# Déclenchement : un tag desktop-v* dont le numéro est celui de desktop/package.json
+# (ex. git tag desktop-v0.4.0 && git push origin desktop-v0.4.0),
+# ou à la main depuis l'onglet Actions (fichier seulement, sans release).
+name: Desktop
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Version du tag = version de l'application
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          want="${GITHUB_REF_NAME#desktop-v}"
+          have="$(node -p "require('./package.json').version")"
+          if [ "$want" != "$have" ]; then echo "Tag $GITHUB_REF_NAME mais desktop/package.json dit $have"; exit 1; fi
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run dist
+      - name: Fiche de version (SharedBlacklist-Setup.json)
+        shell: bash
+        run: |
+          node -e "
+            const fs = require('fs'), crypto = require('crypto');
+            const exe = fs.readFileSync('release/SharedBlacklist-Setup.exe');
+            fs.writeFileSync('release/SharedBlacklist-Setup.json', JSON.stringify({
+              version: require('./package.json').version,
+              size: exe.length,
+              sha256: crypto.createHash('sha256').update(exe).digest('hex'),
+              builtAt: new Date().toISOString(),
+            }, null, 2));
+            console.log(fs.readFileSync('release/SharedBlacklist-Setup.json', 'utf8'));
+          "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SharedBlacklist-Setup
+          path: |
+            desktop/release/SharedBlacklist-Setup.exe
+            desktop/release/SharedBlacklist-Setup.json
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Shared Blacklist ${{ github.ref_name }}
+          make_latest: true
+          files: |
+            desktop/release/SharedBlacklist-Setup.exe
+            desktop/release/SharedBlacklist-Setup.json
