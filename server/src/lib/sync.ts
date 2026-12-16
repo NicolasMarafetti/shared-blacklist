@@ -50,6 +50,8 @@ export interface Entry {
   hasEvidence: boolean;
   detected: boolean;
   screenshots: number;
+  /** Heures des captures partagées, pour les entrées de ce membre (pour pouvoir les retirer). */
+  shots?: number[];
   mine: boolean;
 }
 
@@ -164,6 +166,13 @@ async function applyEdit(op: EditOp, member: Member, groupId: string): Promise<s
     .where(and(eq(reports.id, op.id), eq(reports.groupId, groupId)));
   if (!report || report.status === "removed") throw new Rejected("not_found");
   if (report.authorId !== member.id) throw new Rejected("not_author");
+  if (op.removeScreenshots && op.removeScreenshots.length > 0) {
+    // L'image part avec la preuve (suppression en cascade).
+    const keys = op.removeScreenshots.map((at) => evidenceKey({ kind: "screenshot", at }));
+    await db
+      .delete(evidence)
+      .where(and(eq(evidence.reportId, report.id), eq(evidence.kind, "screenshot"), inArray(evidence.clientKey, keys)));
+  }
   const detected = await addEvidence(report.id, op.evidence);
   await db
     .update(reports)
@@ -267,6 +276,7 @@ export async function groupEntries(groupId: string, memberId: string): Promise<E
       reportId: evidence.reportId,
       total: sql<number>`count(*)::int`,
       shots: sql<number>`count(*) filter (where ${evidence.kind} = 'screenshot')::int`,
+      shotTimes: sql<number[] | null>`array_agg(${evidence.takenAt} order by ${evidence.takenAt}) filter (where ${evidence.kind} = 'screenshot')`,
     })
     .from(evidence)
     .where(inArray(evidence.reportId, ids))
@@ -294,6 +304,7 @@ export async function groupEntries(groupId: string, memberId: string): Promise<E
       hasEvidence: (c?.total ?? 0) > 0,
       detected: r.source === "addon_detected",
       screenshots: c?.shots ?? 0,
+      ...(r.authorId === memberId && c?.shotTimes?.length ? { shots: c.shotTimes.map(Number) } : {}),
       mine: r.authorId === memberId,
     };
   });

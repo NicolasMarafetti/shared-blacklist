@@ -112,6 +112,8 @@ export const editOp = z.object({
   category: z.enum(CATEGORIES),
   note: shortText(NOTE_MAX).nullish(),
   evidence: evidenceList,
+  /** Captures déjà partagées que l'auteur retire (heure de la capture). */
+  removeScreenshots: z.array(unixSeconds).max(50).nullish(),
 });
 
 export const removeOp = z.object({

@@ -229,6 +229,38 @@ describe("synchronisation", () => {
     expect(roll.payload.rolls).toHaveLength(2);
   });
 
+  it("l'auteur retire une capture déjà partagée (l'image part avec)", async () => {
+    let data = await (await sync(req("POST", { groupId, ops: [] }, alice))).json();
+    const mine = data.entries.find((e: { mine: boolean }) => e.mine);
+    expect(mine.shots).toEqual([now - 590]);
+    expect(data.entries.find((e: { mine: boolean }) => !e.mine).shots).toBeUndefined();
+
+    // Une capture ajoutée et l'ancienne retirée, dans la même modification.
+    const edit = {
+      op: "edit",
+      ref: "a:shots",
+      seq: 13,
+      id: reportId,
+      category: "SCAM",
+      note: "arnaque",
+      evidence: [{ kind: "screenshot", at: now - 300 }],
+      removeScreenshots: [now - 590],
+    };
+    data = await (await sync(req("POST", { groupId, ops: [edit] }, alice))).json();
+    expect(data.acked["a:shots"]).toBe(reportId);
+    const after = data.entries.find((e: { mine: boolean }) => e.mine);
+    expect(after.screenshots).toBe(1);
+    expect(after.shots).toEqual([now - 300]);
+    expect(after.detected).toBe(true);
+    const gone = await getShot(req("GET", undefined, alice), params({ evidenceId: shotId }));
+    expect(gone.status).toBe(404);
+
+    // L'ami ne peut pas retirer les captures des autres.
+    const bobEdit = { op: "edit", ref: "b:shots", seq: 14, id: reportId, category: "SCAM", removeScreenshots: [now - 300] };
+    data = await (await sync(req("POST", { groupId, ops: [bobEdit] }, bob))).json();
+    expect(data.rejected["b:shots"]).toBe("not_author");
+  });
+
   it("modifie puis retire son signalement", async () => {
     let data = await (
       await sync(req("POST", { groupId, ops: [{ op: "edit", ref: "a:e", seq: 10, id: reportId, category: "NINJA", note: "ok" }] }, alice))

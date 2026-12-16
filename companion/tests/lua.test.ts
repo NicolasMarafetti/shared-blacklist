@@ -49,6 +49,16 @@ SharedBlacklistDB = {
 				}, -- [2]
 			},
 		},
+		["Agouha Naincroyable:1797294400:2"] = {
+			["op"] = "edit",
+			["seq"] = 2,
+			["id"] = "6f1c0a52-31a4-4f6e-9a3e-0d1f6b2c9e11",
+			["category"] = "NINJA",
+			["removeScreenshots"] = {
+				1797294010, -- [1]
+				1797294020, -- [2]
+			},
+		},
 	},
 	["settings"] = {
 		["alert"] = true,
@@ -116,8 +126,12 @@ describe("fichiers du jeu", () => {
     const { ops, files, errors } = await readAllOutboxes(wow);
     expect(files).toHaveLength(2);
     expect(errors).toEqual([]);
-    expect(ops).toHaveLength(1);
-    expect(ops[0].ref).toBe("Agouha Naincroyable:1797294395:1");
+    expect(ops).toHaveLength(2);
+    const add = ops.find((o) => o.op === "add")!;
+    expect(add.ref).toBe("Agouha Naincroyable:1797294395:1");
+    // Retrait de captures déjà partagées : une vraie liste pour le serveur.
+    const edit = ops.find((o) => o.op === "edit")!;
+    expect(edit.removeScreenshots).toEqual([1797294010, 1797294020]);
   });
 
   it("crée l'add-on de données et écrit Data.lua d'un coup", async () => {
