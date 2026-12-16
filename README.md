@@ -2,14 +2,14 @@
 
 Partage la liste noire de l'add-on **Shared Blacklist** (WoW Forever) entre amis.
 
-- `server/` : serveur Next.js + Postgres (Neon), hébergé sur Vercel : `https://shared-blacklist.vercel.app`
+- `server/` : site et serveur Next.js + Postgres (Neon), hébergés sur Vercel : https://shared-blacklist.vercel.app (page de téléchargement + API)
 - `companion/` : application Windows qui fait le lien entre le jeu et le serveur
 - L'add-on est dans un autre dépôt : `NicolasMarafetti/SharedBlacklist` (conception détaillée : `DESIGN.md` de ce dépôt-là)
 
 ## Guide pour les amis
 
 1. **Installer l'add-on** Shared Blacklist dans `World of Warcraft\_forever_\Interface\AddOns\` (dossier `SharedBlacklist`).
-2. **Lancer `SharedBlacklist.exe`** (double-clic). Windows peut afficher « Windows a protégé votre ordinateur » parce que le fichier n'est pas signé : *Informations complémentaires* → *Exécuter quand même*.
+2. **Télécharger l'application** sur https://shared-blacklist.vercel.app et lancer `SharedBlacklist.exe` (double-clic). Windows peut afficher « Windows a protégé votre ordinateur » parce que le fichier n'est pas signé : *Informations complémentaires* → *Exécuter quand même*.
 3. La première fois, l'application trouve le dossier du jeu, puis demande :
    - **1. Rejoindre le cercle d'un ami** : tape le code d'invitation reçu (ex. `K7QF-3MZP-WX2D`) et ton nom ;
    - **2. Créer un nouveau cercle** : elle te donne un code à envoyer à tes amis.
@@ -65,4 +65,6 @@ npm start -- statut         # lancer depuis les sources
 npm run exe                 # fabrique dist/SharedBlacklist.exe (Node 25+)
 ```
 
-Le workflow `Companion` fabrique l'exécutable sur GitHub à chaque tag `app-v*` (`git tag app-v0.2.0 && git push --tags`) et le joint à une release.
+L'exécutable proposé sur le site est fabriqué par Vercel à chaque déploiement (`server/scripts/build-companion.ts`, lancé par `npm run build`) : le programme est injecté dans le `node.exe` officiel de la même version de Node, vérifié par sa somme SHA-256, puis servi en `/SharedBlacklist.exe` avec sa version et son empreinte dans `/SharedBlacklist.json`. Pour l'essayer en local : `cd server && npm run build:exe`. Pour un build du site sans l'exécutable : `SBL_SKIP_EXE=1`.
+
+Le workflow `Companion` peut aussi fabriquer l'exécutable sur GitHub (tag `app-v*`), en pré-version du dépôt.
