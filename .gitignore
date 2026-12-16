@@ -7,3 +7,8 @@ dist
 *.log
 *.tsbuildinfo
 next-env.d.ts
+
+# Application compagnon fabriquée pendant le build du site
+server/public/SharedBlacklist.exe
+server/public/SharedBlacklist.exe.tmp
+server/public/SharedBlacklist.json

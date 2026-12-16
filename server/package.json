@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "tsx scripts/migrate.ts && next build",
+    "build": "tsx scripts/migrate.ts && tsx scripts/build-companion.ts && next build",
+    "build:exe": "tsx scripts/build-companion.ts",
     "start": "next start",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
@@ -26,6 +27,7 @@
     "@types/react-dom": "^19",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
+    "postject": "^1.0.0-alpha.6",
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
