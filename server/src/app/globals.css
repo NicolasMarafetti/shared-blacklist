@@ -200,3 +200,13 @@ footer {
   color: var(--muted);
   font-size: 13px;
 }
+
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+}
+
+.download .meta {
+  margin-top: 10px;
+}

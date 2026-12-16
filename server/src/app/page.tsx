@@ -32,18 +32,29 @@ export default function Home() {
           sont prévenus quand il rejoint leur groupe.
         </p>
 
-        {exe ? (
+        <div className="downloads">
           <div className="download">
-            <a className="button" href="/SharedBlacklist.exe" download>
-              Télécharger l&apos;application Windows
+            <a className="button" href="/SharedBlacklist.zip" download>
+              Télécharger l&apos;add-on
             </a>
-            <p className="meta">
-              SharedBlacklist.exe · version {exe.version} · {(exe.size / 1048576).toFixed(0)} Mo · {frenchDate(exe.builtAt)}
-            </p>
+            <p className="meta">Fichier .zip · toujours la dernière version</p>
           </div>
-        ) : (
-          <p className="meta">L&apos;application est en cours de préparation, reviens dans quelques minutes.</p>
-        )}
+          <div className="download">
+            {exe ? (
+              <>
+                <a className="button" href="/SharedBlacklist.exe" download>
+                  Télécharger l&apos;application Windows
+                </a>
+                <p className="meta">
+                  SharedBlacklist.exe · version {exe.version} · {(exe.size / 1048576).toFixed(0)} Mo ·{" "}
+                  {frenchDate(exe.builtAt)}
+                </p>
+              </>
+            ) : (
+              <p className="meta">L&apos;application est en cours de préparation, reviens dans quelques minutes.</p>
+            )}
+          </div>
+        </div>
       </header>
 
       <section>
@@ -52,10 +63,9 @@ export default function Home() {
           <li>
             <h3>Installe l&apos;add-on</h3>
             <p>
-              Mets le dossier <code>SharedBlacklist</code> dans{" "}
-              <code>World of Warcraft\_forever_\Interface\AddOns\</code>. En attendant sa sortie sur CurseForge, il est
-              sur <a href={ADDON_REPO}>GitHub</a> (bouton <em>Code</em> → <em>Download ZIP</em>, puis renomme le dossier
-              en <code>SharedBlacklist</code>).
+              Décompresse le .zip dans <code>World of Warcraft\_forever_\Interface\AddOns\</code> : tu dois obtenir le
+              dossier <code>AddOns\SharedBlacklist</code>. Pour une mise à jour, retélécharge-le et remplace le dossier.
+              Le code est sur <a href={ADDON_REPO}>GitHub</a>.
             </p>
           </li>
           <li>

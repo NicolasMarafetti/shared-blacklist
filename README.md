@@ -8,7 +8,7 @@ Partage la liste noire de l'add-on **Shared Blacklist** (WoW Forever) entre amis
 
 ## Guide pour les amis
 
-1. **Installer l'add-on** Shared Blacklist dans `World of Warcraft\_forever_\Interface\AddOns\` (dossier `SharedBlacklist`).
+1. **Installer l'add-on** : télécharger le .zip sur https://shared-blacklist.vercel.app et le décompresser dans `World of Warcraft\_forever_\Interface\AddOns\` (on obtient le dossier `SharedBlacklist`).
 2. **Télécharger l'application** sur https://shared-blacklist.vercel.app et lancer `SharedBlacklist.exe` (double-clic). Windows peut afficher « Windows a protégé votre ordinateur » parce que le fichier n'est pas signé : *Informations complémentaires* → *Exécuter quand même*.
 3. La première fois, l'application trouve le dossier du jeu, puis demande :
    - **1. Rejoindre le cercle d'un ami** : tape le code d'invitation reçu (ex. `K7QF-3MZP-WX2D`) et ton nom ;
@@ -68,3 +68,7 @@ npm run exe                 # fabrique dist/SharedBlacklist.exe (Node 25+)
 L'exécutable proposé sur le site est fabriqué par Vercel à chaque déploiement (`server/scripts/build-companion.ts`, lancé par `npm run build`) : le programme est injecté dans le `node.exe` officiel de la même version de Node, vérifié par sa somme SHA-256, puis servi en `/SharedBlacklist.exe` avec sa version et son empreinte dans `/SharedBlacklist.json`. Pour l'essayer en local : `cd server && npm run build:exe`. Pour un build du site sans l'exécutable : `SBL_SKIP_EXE=1`.
 
 Le workflow `Companion` peut aussi fabriquer l'exécutable sur GitHub (tag `app-v*`), en pré-version du dépôt.
+
+### Paquet de l'add-on
+
+`/SharedBlacklist.zip` est fabriqué à la demande (`server/src/app/SharedBlacklist.zip/route.ts`) à partir de la branche `main` du dépôt public de l'add-on : un seul dossier `SharedBlacklist/`, sans les fichiers exclus par son `.pkgmeta` (README, DESIGN, tests…), comme le paquet CurseForge. Vercel le garde en cache une heure : un push sur l'add-on est donc en ligne au plus tard une heure après, sans redéployer le site.
